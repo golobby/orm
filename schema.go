@@ -2,7 +2,6 @@ package orm
 
 import (
 	"database/sql"
-	"database/sql/driver"
 	"fmt"
 	"reflect"
 )
@@ -117,9 +116,7 @@ func valuesOfField(vf reflect.Value) []interface{} {
 		if vf.Type().Kind() == reflect.Ptr {
 			t = vf.Type().Elem()
 		}
-		if !t.Implements(reflect.TypeOf((*driver.Valuer)(nil)).Elem()) {
-			// go into
-			// it does not implement driver.Valuer interface
+		if !isColumnType(t) {
 			for i := 0; i < vf.NumField(); i++ {
 				vif := vf.Field(i)
 				values = append(values, valuesOfField(vif)...)
@@ -216,7 +213,7 @@ func pointersOf(v reflect.Value) map[string]interface{} {
 	}
 	for i := 0; i < actualV.NumField(); i++ {
 		f := actualV.Field(i)
-		if (f.Type().Kind() == reflect.Struct || f.Type().Kind() == reflect.Ptr) && !f.Type().Implements(reflect.TypeOf((*driver.Valuer)(nil)).Elem()) {
+		if (f.Type().Kind() == reflect.Struct || f.Type().Kind() == reflect.Ptr) && !isColumnType(f.Type()) {
 			fm := pointersOf(f)
 			for k, p := range fm {
 				m[k] = p

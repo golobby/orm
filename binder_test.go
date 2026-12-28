@@ -2,6 +2,7 @@ package orm
 
 import (
 	"database/sql"
+	"reflect"
 	"testing"
 	"time"
 
@@ -81,4 +82,44 @@ func TestBindMap(t *testing.T) {
 	assert.NotEmpty(t, ms)
 
 	assert.Len(t, ms, 1)
+}
+
+type timedEvent struct {
+	ID       int64
+	StartsAt time.Time
+	EndsAt   *time.Time
+}
+
+func (timedEvent) ConfigureEntity(e *EntityConfigurator) {
+	e.Table("events")
+}
+
+func TestBindTimeFields(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	start := time.Date(2023, 10, 4, 12, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	mock.ExpectQuery("SELECT .* FROM events").WillReturnRows(
+		sqlmock.NewRows([]string{"id", "starts_at", "ends_at"}).
+			AddRow(1, start, nil).
+			AddRow(2, start, end))
+	rows, err := db.Query("SELECT * FROM events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+
+	md := schemaOfHeavyReflectionStuff(&timedEvent{})
+	var events []timedEvent
+	if err := newBinder(md).bind(rows, &events); err != nil {
+		t.Fatal(err)
+	}
+	assert.Equal(t, []timedEvent{{1, start, nil}, {2, start, &end}}, events)
+	assert.Len(t, md.fields, 3)
+	assert.Equal(t, []interface{}{start}, valuesOfField(reflect.ValueOf(start)))
+	assert.Equal(t, []interface{}{&end}, valuesOfField(reflect.ValueOf(&end)))
+	assert.Len(t, pointersOf(reflect.ValueOf(&timedEvent{})), 3)
 }

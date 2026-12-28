@@ -5,6 +5,7 @@ import (
 	"github.com/iancoleman/strcase"
 	"reflect"
 	"strings"
+	"time"
 )
 
 type field struct {
@@ -26,6 +27,12 @@ func getFieldConfiguratorFor(fieldConfigurators []*FieldConfigurator, name strin
 		}
 	}
 	return &FieldConfigurator{}
+}
+
+// time.Time is a native database/sql value even though it doesn't implement driver.Valuer.
+func isColumnType(t reflect.Type) bool {
+	return t == reflect.TypeOf(time.Time{}) || t == reflect.TypeOf((*time.Time)(nil)) ||
+		t.Implements(reflect.TypeOf((*driver.Valuer)(nil)).Elem())
 }
 
 func fieldMetadata(ft reflect.StructField, fieldConfigurators []*FieldConfigurator) []*field {
@@ -56,7 +63,7 @@ func fieldMetadata(ft reflect.StructField, fieldConfigurators []*FieldConfigurat
 		if ft.Type.Kind() == reflect.Ptr {
 			t = ft.Type.Elem()
 		}
-		if !t.Implements(reflect.TypeOf((*driver.Valuer)(nil)).Elem()) {
+		if !isColumnType(t) {
 			for i := 0; i < t.NumField(); i++ {
 				fms = append(fms, fieldMetadata(t.Field(i), fieldConfigurators)...)
 			}

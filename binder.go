@@ -2,14 +2,13 @@ package orm
 
 import (
 	"database/sql"
-	"database/sql/driver"
 	"fmt"
 	"reflect"
 	"unsafe"
 )
 
 // makeNewPointersOf creates a map of [field name] -> pointer to fill it
-// recursively. it will go down until reaches a driver.Valuer implementation, it will stop there.
+// recursively, stopping at time.Time and driver.Valuer fields.
 func (b *binder) makeNewPointersOf(v reflect.Value) interface{} {
 	m := map[string]interface{}{}
 	actualV := v
@@ -19,7 +18,7 @@ func (b *binder) makeNewPointersOf(v reflect.Value) interface{} {
 	if actualV.Type().Kind() == reflect.Struct {
 		for i := 0; i < actualV.NumField(); i++ {
 			f := actualV.Field(i)
-			if (f.Type().Kind() == reflect.Struct || f.Type().Kind() == reflect.Ptr) && !f.Type().Implements(reflect.TypeOf((*driver.Valuer)(nil)).Elem()) {
+			if (f.Type().Kind() == reflect.Struct || f.Type().Kind() == reflect.Ptr) && !isColumnType(f.Type()) {
 				f = reflect.NewAt(actualV.Type().Field(i).Type, unsafe.Pointer(actualV.Field(i).UnsafeAddr()))
 				fm := b.makeNewPointersOf(f).(map[string]interface{})
 				for k, p := range fm {
